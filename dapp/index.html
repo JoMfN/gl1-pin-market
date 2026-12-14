@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GL1 Pin Market</title>
+<style>
+  :root {
+    --paper: #f6f4ef; --card: #ffffff; --ink: #1d2321; --muted: #5d6662; --line: #dcd8cf;
+    --accent: #0e6b5c; --accent-ink: #ffffff; --accent-soft: #e2f0ec;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --bad: #a3261b; --bad-soft: #fbe6e3; --good: #1f6f3a;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", Menlo, monospace;
+    --serif: "Iowan Old Style", "Charter", "Bitstream Charter", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #141816; --card: #1b201e; --ink: #e6e9e7; --muted: #9aa49f; --line: #2e3532;
+      --accent: #5cc2ad; --accent-ink: #0c1412; --accent-soft: #1d302b;
+      --warn: #e6b45a; --warn-soft: #2e2716; --bad: #f08a7e; --bad-soft: #351d1a; --good: #7fd39a;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--sans); }
+  main { max-width: 900px; margin: 0 auto; padding: 0 16px 64px; }
+  header.top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 20px 0 8px; }
+  h1 { font: 600 28px/1.15 var(--serif); margin: 0; letter-spacing: .2px; }
+  h1 small { display: block; font: 14px/1.4 var(--sans); color: var(--muted); margin-top: 4px; }
+  h2 { font: 600 20px/1.2 var(--serif); margin: 0 0 4px; display: flex; gap: 10px; align-items: baseline; }
+  h2 .n { font: 600 13px/1 var(--sans); color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 4px 8px; }
+  section.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-top: 16px; }
+  .lead { color: var(--muted); margin: 0 0 16px; font-size: 15px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .wallet { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .pill { font: 13px/1 var(--sans); border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; color: var(--muted); background: var(--card); }
+  .pill.ok { color: var(--good); }
+  .pill.bad { color: var(--bad); }
+  button { font: 600 15px/1 var(--sans); border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); padding: 10px 14px; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent); }
+  button.small { font-size: 13px; padding: 6px 10px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+  .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); padding: 10px 12px; }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  .drop { display: block; border: 2px dashed var(--line); border-radius: 10px; padding: 22px; text-align: center; color: var(--muted); cursor: pointer; }
+  .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  input[type=text], input[type=number] { font: 15px var(--sans); padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); width: 100%; }
+  input.mono, .mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+  label.field { display: grid; gap: 6px; font-size: 14px; color: var(--muted); min-width: 150px; flex: 1; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.num { white-space: nowrap; }
+  input[type=range], input[type=radio] { accent-color: var(--accent); }
+  input[type=range] { width: 100%; }
+  .scroll { overflow-x: auto; }
+  .status { border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-top: 12px; background: var(--accent-soft); }
+  .status.warn { background: var(--warn-soft); color: var(--warn); }
+  .status.bad { background: var(--bad-soft); color: var(--bad); }
+  .status:empty { display: none; }
+  .filelist { margin: 12px 0 0; padding: 0; list-style: none; font-size: 14px; max-height: 180px; overflow: auto; }
+  .filelist li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px dotted var(--line); }
+  progress { width: 100%; height: 8px; accent-color: var(--accent); }
+  .price { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin-top: 16px; font-variant-numeric: tabular-nums; }
+  .price .total { font: 600 24px/1.2 var(--serif); padding-top: 8px; border-top: 1px solid var(--line); }
+  .price .muted, .muted { color: var(--muted); font-size: 13px; }
+  .result { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 14px; margin-top: 12px; }
+  .result dt { color: var(--muted); }
+  .result dd { margin: 0; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chips button { background: transparent; color: var(--accent); }
+  .st { font-weight: 600; font-size: 13px; }
+  .st.Requested { color: var(--warn); } .st.Active { color: var(--good); }
+  .st.Rejected, .st.TakenDown { color: var(--bad); } .st.Refunded, .st.Cancelled, .st.Completed { color: var(--muted); }
+  details { margin-top: 16px; font-size: 14px; color: var(--muted); }
+  details summary { cursor: pointer; color: var(--ink); }
+  footer { margin-top: 28px; font-size: 13px; color: var(--muted); }
+  a { color: var(--accent); }
+  @media (max-width: 560px) { .hide-sm { display: none; } h1 { font-size: 24px; } section.card { padding: 16px; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>GL1 Pin Market<small>Pay in L1 to keep your data pinned on an IPFS cluster of the GenesisL1 network.</small></h1>
+    <div class="wallet">
+      <span id="netPill" class="pill">GenesisL1</span>
+      <span id="acctPill" class="pill" hidden></span>
+      <button id="withdrawBtn" class="small" hidden></button>
+      <button id="connectBtn">Connect wallet</button>
+    </div>
+  </header>
+
+  <section class="card" aria-labelledby="s1">
+    <h2 id="s1"><span class="n">1</span>What to pin</h2>
+    <p class="lead">Everything is inspected before it is pinned. The inspection report (file names, sizes, SHA-256) is public, and its hash is written on-chain with your deal.</p>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabUpload" aria-selected="true" aria-controls="paneUpload">Upload files</button>
+      <button role="tab" id="tabCid" aria-selected="false" aria-controls="paneCid">Existing CID</button>
+    </div>
+    <div id="paneUpload" role="tabpanel">
+      <label class="drop" id="drop">
+        <input id="fileInput" type="file" multiple hidden>
+        <strong>Choose files</strong> or drop them here<br>
+        <span class="muted">One file gets its own CID. Several files become one folder with one CID.</span>
+      </label>
+      <ul id="fileList" class="filelist"></ul>
+      <div class="row" style="margin-top:12px">
+        <button id="uploadBtn" disabled>Upload and inspect</button>
+        <span id="uploadInfo" class="muted"></span>
+      </div>
+      <progress id="uploadProgress" value="0" max="1" hidden></progress>
+    </div>
+    <div id="paneCid" role="tabpanel" hidden>
+      <label class="field">CID of content that is already public on IPFS
+        <input id="cidInput" type="text" class="mono" placeholder="bafy… or Qm…" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="row" style="margin-top:12px">
+        <button id="fetchBtn">Fetch and inspect</button>
+        <span class="muted">The ingest node downloads it, checks every block against its hash and inspects the files.</span>
+      </div>
+    </div>
+    <div id="jobStatus" class="status" role="status" aria-live="polite"></div>
+    <dl id="attResult" class="result" hidden></dl>
+  </section>
+
+  <section class="card" aria-labelledby="s2">
+    <h2 id="s2"><span class="n">2</span>Where, how many copies, how long</h2>
+    <p class="lead">Each cluster sets a fixed fee per pin and a rent per GiB per month per copy. You pay the rent up front; the cluster earns it second by second, and you can stop and take back the unearned part at any time.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th></th><th>Cluster</th><th class="num">Fee per pin</th><th class="num">Rent / GiB-month</th><th class="num hide-sm">Max copies</th></tr></thead>
+        <tbody id="clusterRows"><tr><td colspan="5" class="muted">Loading clusters…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="row" style="margin-top:16px; align-items:flex-end">
+      <label class="field">Copies (replicas): <strong id="replicasOut">1</strong>
+        <input id="replicas" type="range" min="1" max="1" value="1">
+      </label>
+      <label class="field">Days
+        <input id="days" type="number" min="1" max="3650" value="365">
+      </label>
+      <div class="chips" aria-label="Duration presets">
+        <button class="small" data-days="30">1 month</button>
+        <button class="small" data-days="365">1 year</button>
+        <button class="small" data-days="1825">5 years</button>
+      </div>
+    </div>
+    <div id="price" class="price" aria-live="polite"></div>
+  </section>
+
+  <section class="card" aria-labelledby="s3">
+    <h2 id="s3"><span class="n">3</span>Pay and pin</h2>
+    <p class="lead">The cluster has 24 hours to pin and confirm. If it does not, the Refund button gives you everything back.</p>
+    <button id="payBtn" disabled>Pay and request pin</button>
+    <div id="payStatus" class="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card" aria-labelledby="s4">
+    <h2 id="s4">My deals</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>#</th><th>CID</th><th class="num">Size</th><th class="num">Copies</th><th>Status</th><th class="num hide-sm">Refundable now</th><th></th></tr></thead>
+        <tbody id="dealRows"><tr><td colspan="7" class="muted">Connect a wallet to see your deals.</td></tr></tbody>
+      </table>
+    </div>
+    <details>
+      <summary>How the price per pin is calculated</summary>
+      <p>price = fee + size × copies × days × rate ÷ (1 GiB × 30). The size is the size of the IPFS DAG the ingest node measured, which is a little larger than the files themselves, because the DAG also stores the links between the 256 KiB blocks. The fee is paid to the cluster when it confirms; the rent is paid out linearly until the deal ends. Cancelling an active deal returns the rent not yet earned.</p>
+    </details>
+  </section>
+
+  <footer>
+    <div>Contract <a id="marketLink" class="mono" target="_blank" rel="noopener"></a></div>
+    <div>Ingest node <span id="attestorInfo" class="mono">…</span></div>
+  </footer>
+</main>
+
+<script src="config.js"></script>
+<script src="pinmarket-abi.js"></script>
+<script src="vendor/ethers-6.13.4.umd.min.js"></script>
+<script>
+"use strict";
+const C = window.GL1_PIN_CONFIG;
+const E = window.ethers;
+const $ = (id) => document.getElementById(id);
+const STATUS = ["None", "Requested", "Active", "Rejected", "Refunded", "Cancelled", "Taken down", "Completed"];
+const GIB = 1n << 30n;
+const CONFIRM_WINDOW = 86400;
+
+const readProvider = new E.JsonRpcProvider(C.rpcUrl, C.chainId, { staticNetwork: true });
+const market = new E.Contract(C.market, window.PINMARKET_ABI, readProvider);
+let signer = null, account = null, writeMarket = null;
+let clusters = [], selectedCluster = null;
+let selectedFiles = [];
+let att = null; // { cid, sizeBytes, numBlocks, reportHash, attestation, signature, attestor }
+
+// ------------------------------------------------------------------ formatting
+function fmtL1(wei) {
+  const s = E.formatEther(wei);
+  const [i, f = ""] = s.split(".");
+  const frac = f.replace(/0+$/, "");
+  const digits = BigInt(wei) >= 10n ** 18n ? 4 : 8;
+  return (frac ? `${i}.${frac.slice(0, digits)}` : i) + " " + C.currency;
+}
+function fmtBytes(n) {
+  n = Number(n);
+  const u = ["B", "KiB", "MiB", "GiB", "TiB"];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(n < 10 ? 2 : 1) : n) + " " + u[i];
+}
+const short = (s, a = 8, b = 6) => (s.length > a + b + 1 ? `${s.slice(0, a)}…${s.slice(-b)}` : s);
+const txLink = (h) => `<a href="${C.explorerTx.replace("{hash}", h)}" target="_blank" rel="noopener" class="mono">${short(h, 10, 8)}</a>`;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function say(el, html, kind = "") { el.className = "status " + kind; el.innerHTML = html; }
+
+const FRIENDLY = {
+  Underpaid: "The price changed since the quote. Check the new price and try again.",
+  AttestationExpired: "The inspection stamp expired (it is valid for a limited time). Inspect again or renew.",
+  NotAttestor: "This ingest node is not approved on-chain.",
+  ClusterInactive: "This cluster is not taking new pins right now.",
+  BadReplicas: "That many copies is not offered by this cluster.",
+  BadDuration: "Choose between 1 and 3650 days.",
+  WindowOpen: "The cluster still has time to confirm; refund is possible 24 hours after the request.",
+  WindowClosed: "The confirmation window has closed.",
+  NothingOwed: "Nothing to withdraw.",
+  WrongStatus: "The deal is no longer in a state that allows this.",
+};
+function explain(e) {
+  if (e?.code === "ACTION_REJECTED" || e?.code === 4001 || e?.info?.error?.code === 4001) return "Cancelled in the wallet.";
+  const data = e?.data ?? e?.info?.error?.data ?? e?.error?.data;
+  let name = e?.revert?.name;
+  if (!name && typeof data === "string") try { name = market.interface.parseError(data)?.name; } catch {}
+  if (name) return FRIENDLY[name] ?? name;
+  return e?.shortMessage ?? e?.message ?? String(e);
+}
+
+// ------------------------------------------------------------------ wallet
+async function connect() {
+  if (!window.ethereum) { say($("payStatus"), "No wallet found. Install MetaMask or another EVM wallet, then reload.", "warn"); return; }
+  const hex = "0x" + C.chainId.toString(16);
+  await window.ethereum.request({ method: "eth_requestAccounts" });
+  try {
+    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] });
+  } catch (e) {
+    if (e.code !== 4902 && e?.data?.originalError?.code !== 4902) throw e;
+    await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{
+      chainId: hex, chainName: C.chainName, rpcUrls: [C.rpcUrl],
+      nativeCurrency: { name: C.currency, symbol: C.currency, decimals: 18 },
+      blockExplorerUrls: [C.explorerAddress.split("/address/")[0]],
+    }] });
+  }
+  const bp = new E.BrowserProvider(window.ethereum);
+  signer = await bp.getSigner();
+  account = await signer.getAddress();
+  writeMarket = market.connect(signer);
+  $("connectBtn").textContent = "Connected";
+  $("connectBtn").disabled = true;
+  $("acctPill").hidden = false;
+  window.ethereum.on?.("accountsChanged", () => location.reload());
+  window.ethereum.on?.("chainChanged", () => location.reload());
+  await refreshAccount();
+  await loadDeals();
+  updatePayButton();
+}
+
+async function refreshAccount() {
+  if (!account) return;
+  const [bal, owed] = await Promise.all([readProvider.getBalance(account), market.owed(account)]);
+  $("acctPill").innerHTML = `<span class="mono">${short(account, 6, 4)}</span> · ${fmtL1(bal)}`;
+  const w = $("withdrawBtn");
+  w.hidden = owed === 0n;
+  w.textContent = `Withdraw ${fmtL1(owed)}`;
+}
+
+async function send(method, args, opts, statusEl) {
+  const tx = await writeMarket[method](...args, opts ?? {});
+  say(statusEl, `Sent ${txLink(tx.hash)}. Waiting for the block…`);
+  const rc = await tx.wait();
+  return rc;
+}
+
+// ------------------------------------------------------------------ step 1: upload / fetch
+function setTab(cid) {
+  $("tabUpload").setAttribute("aria-selected", String(!cid));
+  $("tabCid").setAttribute("aria-selected", String(cid));
+  $("paneUpload").hidden = cid;
+  $("paneCid").hidden = !cid;
+}
+
+function pickFiles(list) {
+  selectedFiles = [...list].filter((f) => f.size > 0 || f.name);
+  const ul = $("fileList");
+  ul.innerHTML = selectedFiles.slice(0, 300).map((f) => `<li><span>${esc(f.name)}</span><span class="muted">${fmtBytes(f.size)}</span></li>`).join("")
+    + (selectedFiles.length > 300 ? `<li class="muted">… and ${selectedFiles.length - 300} more</li>` : "");
+  const total = selectedFiles.reduce((a, f) => a + f.size, 0);
+  $("uploadInfo").textContent = selectedFiles.length ? `${selectedFiles.length} file${selectedFiles.length > 1 ? "s" : ""}, ${fmtBytes(total)}` : "";
+  $("uploadBtn").disabled = !selectedFiles.length;
+  att = null; showAttestation(); quote();
+}
+
+function putFile(url, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", url);
+    x.upload.onprogress = (e) => onProgress(e.loaded);
+    x.onload = () => {
+      let body = {};
+      try { body = JSON.parse(x.responseText); } catch {}
+      x.status < 300 ? resolve(body) : reject(new Error(body.error ?? `upload failed (${x.status})`));
+    };
+    x.onerror = () => reject(new Error("network error during upload"));
+    x.send(file);
+  });
+}
+
+async function api(path, init) {
+  const r = await fetch(C.attestorUrl + path, init);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error ?? `ingest node answered ${r.status}`);
+  return body;
+}
+
+const JOB_TEXT = {
+  queued: "Waiting in line at the ingest node…", scanning: "Inspecting the contents…", hashing: "Computing the CID…",
+  probing: "Looking for the CID on the IPFS network…", fetching: "Downloading and checking every block…", unpacking: "Unpacking for inspection…",
+};
+async function waitJob(id) {
+  for (;;) {
+    const j = await api(`/jobs/${id}`);
+    if (j.state === "attested") return j;
+    if (j.state === "rejected") throw new Error("The content did not pass inspection and will not be pinned.");
+    if (j.state === "error") throw new Error(j.error);
+    say($("jobStatus"), JOB_TEXT[j.state] ?? j.state);
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
+async function upload() {
+  $("uploadBtn").disabled = true;
+  const bar = $("uploadProgress");
+  try {
+    const total = selectedFiles.reduce((a, f) => a + f.size, 0) || 1;
+    let done = 0;
+    bar.hidden = false; bar.value = 0;
+    const { id } = await api("/sessions", { method: "POST" });
+    for (const f of selectedFiles) {
+      say($("jobStatus"), `Uploading ${esc(f.name)}…`);
+      await putFile(`${C.attestorUrl}/sessions/${id}/files/${encodeURIComponent(f.name)}`, f, (n) => (bar.value = (done + n) / total));
+      done += f.size;
+    }
+    bar.value = 1;
+    const { job } = await api(`/sessions/${id}/seal`, { method: "POST" });
+    att = await waitJob(job);
+    say($("jobStatus"), "Inspected and measured. The stamp below is what the contract checks.");
+  } catch (e) {
+    say($("jobStatus"), esc(e.message), "bad");
+  } finally {
+    $("uploadBtn").disabled = !selectedFiles.length;
+    bar.hidden = true;
+    showAttestation(); quote();
+  }
+}
+
+async function fetchCid(cid = $("cidInput").value.trim()) {
+  if (!cid) return;
+  $("fetchBtn").disabled = true;
+  try {
+    const { job } = await api("/fetch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cid }) });
+    att = await waitJob(job);
+    say($("jobStatus"), "Fetched, inspected and measured.");
+  } catch (e) {
+    say($("jobStatus"), esc(e.message), "bad");
+  } finally {
+    $("fetchBtn").disabled = false;
+    showAttestation(); quote();
+  }
+}
+
+function showAttestation() {
+  const dl = $("attResult");
+  dl.hidden = !att;
+  if (!att) return;
+  const until = new Date(Number(att.attestation.validUntil) * 1000);
+  dl.innerHTML = `
+    <dt>CID</dt><dd class="mono">${esc(att.cid)}</dd>
+    <dt>Size</dt><dd>${fmtBytes(att.sizeBytes)} in ${att.numBlocks} blocks</dd>
+    <dt>Report</dt><dd><a class="mono" target="_blank" rel="noopener" href="${C.attestorUrl}/reports/${att.reportHash}">${short(att.reportHash, 10, 8)}</a></dd>
+    <dt>Stamp valid until</dt><dd>${until.toLocaleString()}</dd>`;
+  updatePayButton();
+}
+
+// ------------------------------------------------------------------ step 2: clusters and quote
+async function loadClusters() {
+  const n = Number(await market.clusterCount());
+  clusters = [];
+  for (let i = 0; i < n; i++) clusters.push({ id: i, ...(await market.getCluster(i)).toObject() });
+  const live = clusters.filter((c) => c.active);
+  $("clusterRows").innerHTML = live.length ? live.map((c) => `
+    <tr>
+      <td><input type="radio" name="cluster" value="${c.id}" id="c${c.id}" aria-label="${esc(c.name)}"></td>
+      <td><label for="c${c.id}"><strong>${esc(c.name)}</strong></label><br><span class="muted">${esc(c.endpoint)}</span></td>
+      <td class="num">${fmtL1(c.pinFee)}</td>
+      <td class="num">${fmtL1(c.ratePerGiBMonth)}</td>
+      <td class="num hide-sm">${c.maxReplicas}</td>
+    </tr>`).join("") : `<tr><td colspan="5" class="muted">No cluster is taking pins yet.</td></tr>`;
+  document.querySelectorAll("input[name=cluster]").forEach((r) => r.addEventListener("change", () => selectCluster(Number(r.value))));
+  if (live.length) { document.querySelector(`#c${live[0].id}`).checked = true; selectCluster(live[0].id); }
+}
+
+function selectCluster(id) {
+  selectedCluster = clusters.find((c) => c.id === id);
+  const r = $("replicas");
+  r.max = String(selectedCluster.maxReplicas);
+  if (Number(r.value) > selectedCluster.maxReplicas) r.value = r.max;
+  if (selectedCluster.maxReplicas >= 3 && r.dataset.touched !== "1") r.value = "3";
+  $("replicasOut").textContent = r.value;
+  quote();
+}
+
+let quoteSeq = 0, lastQuote = null;
+async function quote() {
+  const el = $("price");
+  lastQuote = null;
+  updatePayButton();
+  if (!selectedCluster) { el.innerHTML = ""; return; }
+  const estimate = !att;
+  const size = att ? BigInt(att.sizeBytes) : BigInt(selectedFiles.reduce((a, f) => a + f.size, 0));
+  if (size === 0n) { el.innerHTML = `<span class="muted">Choose content in step 1 to see the price.</span><span></span>`; return; }
+  const replicas = Number($("replicas").value), days = Number($("days").value);
+  const seq = ++quoteSeq;
+  try {
+    const [fee, rent] = await market.quoteParts(selectedCluster.id, size, replicas, days);
+    if (seq !== quoteSeq) return;
+    lastQuote = { fee, rent, total: fee + rent, size, replicas, days, cluster: selectedCluster.id, estimate };
+    el.innerHTML = `
+      <span>Fee per pin</span><span>${fmtL1(fee)}</span>
+      <span>Rent: ${fmtBytes(size)} × ${replicas} ${replicas > 1 ? "copies" : "copy"} × ${days} days at ${fmtL1(selectedCluster.ratePerGiBMonth)} per GiB-month</span><span>${fmtL1(rent)}</span>
+      <span class="total">Price per pin${estimate ? " (estimate)" : ""}</span><span class="total">${fmtL1(fee + rent)}</span>
+      ${estimate ? `<span class="muted">Estimated from the file sizes; the exact size is known after inspection.</span><span></span>` : ""}`;
+  } catch (e) {
+    if (seq === quoteSeq) el.innerHTML = `<span class="muted">${esc(explain(e))}</span><span></span>`;
+  }
+  updatePayButton();
+}
+
+function updatePayButton() {
+  const b = $("payBtn");
+  const ready = att && lastQuote && !lastQuote.estimate && account;
+  b.disabled = !ready;
+  b.textContent = lastQuote && !lastQuote.estimate ? `Pay ${fmtL1(lastQuote.total)} and request pin` : "Pay and request pin";
+  if (!account && att) say($("payStatus"), "Connect a wallet to pay.", "warn");
+}
+
+// ------------------------------------------------------------------ step 3: pay
+async function pay() {
+  const st = $("payStatus");
+  $("payBtn").disabled = true;
+  try {
+    // Ask the contract again right before paying, so a price change never surprises anyone.
+    const [fee, rent] = await market.quoteParts(lastQuote.cluster, att.attestation.sizeBytes, lastQuote.replicas, lastQuote.days);
+    const r = {
+      clusterId: lastQuote.cluster, cid: att.attestation.cid, sizeBytes: att.attestation.sizeBytes,
+      replicas: lastQuote.replicas, durationDays: lastQuote.days, reportHash: att.attestation.reportHash, validUntil: att.attestation.validUntil,
+    };
+    say(st, "Confirm the payment in your wallet…");
+    const rc = await send("requestPin", [r, att.signature], { value: fee + rent }, st);
+    const ev = rc.logs.map((l) => { try { return market.interface.parseLog(l); } catch { return null; } }).find((x) => x?.name === "PinRequested");
+    const id = ev.args.dealId;
+    say(st, `Deal #${id} paid in ${txLink(rc.hash)}. Waiting for the cluster to pin and confirm…`);
+    // one stamp, one payment: a second deal for the same CID goes through Renew
+    $("fileInput").value = "";
+    pickFiles([]);
+    await loadDeals(); await refreshAccount();
+    watchDeal(id, st);
+  } catch (e) {
+    say(st, esc(explain(e)), "bad");
+  } finally {
+    updatePayButton();
+  }
+}
+
+async function watchDeal(id, st) {
+  for (let i = 0; i < 2880; i++) {
+    const d = await market.getDeal(id);
+    const s = STATUS[Number(d.status)];
+    if (s === "Active") { say(st, `Deal #${id} is active: pinned with ${d.replicas} ${d.replicas > 1n ? "copies" : "copy"} until ${new Date(Number(d.end) * 1000).toLocaleDateString()}.`); break; }
+    if (s !== "Requested") { say(st, `Deal #${id}: ${s}. Any refund is ready to withdraw.`, "warn"); break; }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  await loadDeals(); await refreshAccount();
+}
+
+// ------------------------------------------------------------------ my deals
+async function loadDeals() {
+  if (!account) return;
+  const ids = [...(await market.dealsOf(account))].reverse();
+  const now = (await readProvider.getBlock("latest")).timestamp;
+  const rows = [];
+  for (const id of ids) {
+    const d = await market.getDeal(id);
+    const s = STATUS[Number(d.status)];
+    let refundable = 0n, action = "", when = "";
+    if (s === "Active") {
+      [, refundable] = await market.earned(id);
+      action = `<button class="small ghost" data-act="cancel" data-id="${id}">Cancel</button>`;
+      when = `until ${new Date(Number(d.end) * 1000).toLocaleDateString()}`;
+    } else if (s === "Requested") {
+      refundable = d.fee + d.rent;
+      const opens = Number(d.requestedAt) + CONFIRM_WINDOW;
+      action = now > opens ? `<button class="small ghost" data-act="refund" data-id="${id}">Refund</button>` : "";
+      when = now > opens ? "cluster did not confirm" : `cluster has until ${new Date(opens * 1000).toLocaleTimeString()}`;
+    }
+    if (s === "Active" || s === "Completed" || s === "Cancelled") action += ` <button class="small ghost" data-act="renew" data-cid="${esc(d.cid)}">Renew</button>`;
+    const c = clusters.find((x) => x.id === Number(d.clusterId));
+    const link = c ? `<a class="mono" target="_blank" rel="noopener" href="${esc(c.endpoint)}/ipfs/${esc(d.cid)}">${short(d.cid, 10, 6)}</a>` : `<span class="mono">${short(d.cid, 10, 6)}</span>`;
+    rows.push(`<tr>
+      <td>${id}</td><td>${link}</td><td class="num">${fmtBytes(d.sizeBytes)}</td><td class="num">${d.replicas}</td>
+      <td><span class="st ${s.replace(" ", "")}">${s}</span><br><span class="muted">${when}</span></td>
+      <td class="num hide-sm">${refundable ? fmtL1(refundable) : "–"}</td><td>${action}</td></tr>`);
+  }
+  $("dealRows").innerHTML = rows.join("") || `<tr><td colspan="7" class="muted">No deals yet.</td></tr>`;
+}
+
+async function dealAction(btn) {
+  const st = $("payStatus");
+  const { act, id, cid } = btn.dataset;
+  try {
+    if (act === "renew") {
+      say($("jobStatus"), "Asking the ingest node for a fresh stamp…");
+      att = await api("/renew", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cid }) });
+      say($("jobStatus"), "Fresh stamp for an existing CID: choose copies and days, then pay. The cluster keeps the copy it has.");
+      showAttestation(); await quote();
+      $("s2").scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    btn.disabled = true;
+    await send(act, [id], undefined, st);
+    say(st, act === "cancel" ? `Deal #${id} cancelled. The unearned rent is ready to withdraw.` : `Deal #${id} refunded. Withdraw to receive it.`);
+  } catch (e) {
+    say(act === "renew" ? $("jobStatus") : st, esc(explain(e)), "bad");
+  } finally {
+    await loadDeals(); await refreshAccount();
+  }
+}
+
+async function withdraw() {
+  const st = $("payStatus");
+  try {
+    await send("withdraw", [], undefined, st);
+    say(st, "Withdrawn to your wallet.");
+  } catch (e) { say(st, esc(explain(e)), "bad"); }
+  await refreshAccount();
+}
+
+// ------------------------------------------------------------------ wiring
+$("tabUpload").onclick = () => setTab(false);
+$("tabCid").onclick = () => setTab(true);
+$("fileInput").onchange = (e) => pickFiles(e.target.files);
+const drop = $("drop");
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); pickFiles(e.dataTransfer.files); };
+$("uploadBtn").onclick = upload;
+$("fetchBtn").onclick = () => fetchCid();
+$("replicas").oninput = (e) => { e.target.dataset.touched = "1"; $("replicasOut").textContent = e.target.value; quote(); };
+$("days").oninput = () => quote();
+document.querySelectorAll("[data-days]").forEach((b) => (b.onclick = () => { $("days").value = b.dataset.days; quote(); }));
+$("payBtn").onclick = pay;
+$("connectBtn").onclick = () => connect().catch((e) => say($("payStatus"), esc(explain(e)), "bad"));
+$("withdrawBtn").onclick = withdraw;
+$("dealRows").onclick = (e) => { const b = e.target.closest("button[data-act]"); if (b) dealAction(b); };
+
+(async () => {
+  $("marketLink").textContent = C.market;
+  $("marketLink").href = C.explorerAddress.replace("{address}", C.market);
+  try {
+    const net = await readProvider.getNetwork();
+    $("netPill").textContent = `${C.chainName} · chain ${net.chainId}`;
+    $("netPill").classList.add("ok");
+    await loadClusters();
+  } catch (e) {
+    $("netPill").textContent = `${C.chainName} unreachable`;
+    $("netPill").classList.add("bad");
+    $("clusterRows").innerHTML = `<tr><td colspan="5" class="muted">Cannot reach ${esc(C.rpcUrl)}.</td></tr>`;
+  }
+  try {
+    const info = await api("/info");
+    const ok = await market.isAttestor(info.attestor);
+    $("attestorInfo").innerHTML = `${esc(info.attestor)} · ${ok ? "approved on-chain" : "<strong>not approved on-chain</strong>"} · profile ${esc(info.profile.id)}`;
+  } catch {
+    $("attestorInfo").textContent = "unreachable";
+  }
+})();
+</script>
+</body>
+</html>

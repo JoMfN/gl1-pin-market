@@ -1,0 +1,14 @@
+# ~/.config/systemd/user/gl1-sidecar.service  (cluster writer, cipfs1)
+[Unit]
+Description=GL1 pin market sidecar
+After=network-online.target ipfs-cluster.service
+
+[Service]
+WorkingDirectory=%h/gl1-pin-market
+EnvironmentFile=%h/.config/gl1/sidecar.env
+ExecStart=/usr/bin/env node sidecar/sidecar.mjs
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

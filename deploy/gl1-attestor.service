@@ -1,0 +1,14 @@
+# ~/.config/systemd/user/gl1-attestor.service  (ingest node)
+[Unit]
+Description=GL1 ingest node (attestor)
+After=network-online.target ipfs.service
+
+[Service]
+WorkingDirectory=%h/gl1-pin-market
+EnvironmentFile=%h/.config/gl1/attestor.env
+ExecStart=/usr/bin/env node attestor/attestor.mjs
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

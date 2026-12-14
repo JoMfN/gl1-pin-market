@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+// Fake `ipfs-cluster-ctl` for tests. State: $FAKE_CLUSTER_DIR/{store,pins.json,calls.log}
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fakeCid } from "./fakecid.mjs";
+
+const D = process.env.FAKE_CLUSTER_DIR;
+fs.mkdirSync(path.join(D, "store"), { recursive: true });
+const pinsFile = path.join(D, "pins.json");
+const pins = fs.existsSync(pinsFile) ? JSON.parse(fs.readFileSync(pinsFile, "utf8")) : {};
+const save = () => fs.writeFileSync(pinsFile, JSON.stringify(pins, null, 1));
+fs.appendFileSync(path.join(D, "calls.log"), process.argv.slice(2).join(" ") + "\n");
+const die = (m) => { process.stderr.write("An error occurred:\n  Code: 404\n  Message: " + m + "\n"); process.exit(1); };
+if (process.env.FAKE_CLUSTER_FAIL) die(process.env.FAKE_CLUSTER_FAIL);
+
+let a = process.argv.slice(2);
+while (["--host", "--basic-auth", "--secret"].includes(a[0])) a = a.slice(2);
+const opts = { metadata: {} }; const pos = [];
+for (let i = 0; i < a.length; i++) {
+  const k = a[i];
+  if (["--name", "--rmin", "--rmax", "--expire-in", "--format", "--wait-timeout", "--replication-min", "--replication-max"].includes(k)) opts[k.slice(2)] = a[++i];
+  else if (k === "--metadata") { const [mk, mv] = a[++i].split("="); opts.metadata[mk] = mv; }
+  else if (k.startsWith("-")) opts[k.replace(/^-+/, "")] = true;
+  else pos.push(k);
+}
+const record = (cid) => {
+  pins[cid] = { name: opts.name ?? "", rmin: Number(opts.rmin ?? 0), rmax: Number(opts.rmax ?? 0), expireIn: opts["expire-in"] ?? null, metadata: opts.metadata, at: Date.now() };
+  save();
+};
+
+if (pos[0] === "add") {
+  if (opts.format !== "car") die("fake supports only --format car");
+  const buf = fs.readFileSync(pos[1]);
+  const nl = buf.indexOf(10);
+  const header = buf.subarray(0, nl).toString();
+  const m = header.match(/^FAKECAR (\S+)$/); if (!m) die("not a CAR");
+  const tmp = fs.mkdtempSync(path.join(D, "imp-"));
+  fs.writeFileSync(path.join(tmp, "x.tar"), buf.subarray(nl + 1));
+  spawnSync("tar", ["-xf", path.join(tmp, "x.tar"), "-C", tmp]);
+  const real = fakeCid(path.join(tmp, "data"));
+  // A CAR carries its blocks; the root printed is what the blocks hash to, not what a header claims.
+  fs.rmSync(path.join(D, "store", real), { recursive: true, force: true });
+  fs.renameSync(path.join(tmp, "data"), path.join(D, "store", real));
+  fs.rmSync(tmp, { recursive: true });
+  if (!opts["no-pin"]) record(real);
+  console.log(real);
+} else if (pos[0] === "pin" && pos[1] === "add") {
+  if (!fs.existsSync(path.join(D, "store", pos[2]))) die("cannot find " + pos[2] + " in the swarm");
+  record(pos[2]);
+  console.log(pos[2] + " | " + (opts.name ?? "") + " | PINNED");
+} else if (pos[0] === "pin" && pos[1] === "rm") {
+  if (!pins[pos[2]]) die("pin not found");
+  delete pins[pos[2]]; save();
+} else if (pos[0] === "pin" && pos[1] === "ls") {
+  if (pos[2]) { if (!pins[pos[2]]) die("not found"); console.log(pos[2] + " | " + pins[pos[2]].name); }
+  else for (const c of Object.keys(pins)) console.log(c + " | " + pins[c].name);
+} else die("fake cluster: unsupported " + a.join(" "));

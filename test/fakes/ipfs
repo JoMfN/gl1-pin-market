@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// Fake `ipfs` (Kubo CLI) for tests. State lives in $FAKE_IPFS_DIR; $FAKE_NET_DIR/<cid>/data plays "the public network".
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync, spawn } from "node:child_process";
+import { fakeCid, treeStats } from "./fakecid.mjs";
+
+const D = process.env.FAKE_IPFS_DIR, NET = process.env.FAKE_NET_DIR;
+const store = (cid) => path.join(D, "store", cid);
+const pins = path.join(D, "pins");
+fs.mkdirSync(pins, { recursive: true });
+fs.appendFileSync(path.join(D, "calls.log"), process.argv.slice(2).join(" ") + "\n");
+const args = process.argv.slice(2).filter((a) => !a.startsWith("--") && a !== "-Q" && a !== "-r");
+const die = (m) => { process.stderr.write("Error: " + m + "\n"); process.exit(1); };
+const have = (cid) => fs.existsSync(path.join(store(cid), "data"));
+const [cmd, sub] = args;
+
+if (cmd === "add") {
+  const src = args[args.length - 1];
+  const cid = fakeCid(src);
+  fs.mkdirSync(store(cid), { recursive: true });
+  fs.cpSync(src, path.join(store(cid), "data"), { recursive: true });
+  fs.writeFileSync(path.join(pins, cid), "");
+  console.log(cid);
+} else if (cmd === "dag" && sub === "stat") {
+  const cid = args[2]; if (!have(cid)) die("block not found");
+  const s = treeStats(path.join(store(cid), "data"));
+  console.log(JSON.stringify({ TotalSize: s.bytes, DagStats: [{ Cid: { "/": cid }, Size: s.bytes, NumBlocks: s.blocks }] }));
+} else if (cmd === "files" && sub === "stat") {
+  const cid = args[2].replace("/ipfs/", "");
+  const p = have(cid) ? path.join(store(cid), "data") : NET && path.join(NET, cid, "data");
+  if (!p || !fs.existsSync(p)) die("context deadline exceeded");
+  const claimed = fs.existsSync(path.join(NET ?? "", cid, "claimed")) ? Number(fs.readFileSync(path.join(NET, cid, "claimed"), "utf8")) : treeStats(p).bytes;
+  console.log(JSON.stringify({ Hash: cid, CumulativeSize: claimed, Type: fs.statSync(p).isDirectory() ? "directory" : "file" }));
+} else if (cmd === "pin" && sub === "add") {
+  const cid = args[2];
+  if (!have(cid)) {
+    const n = NET && path.join(NET, cid, "data");
+    if (!n || !fs.existsSync(n)) die("context deadline exceeded");
+    fs.mkdirSync(store(cid), { recursive: true });
+    fs.cpSync(n, path.join(store(cid), "data"), { recursive: true });
+  }
+  fs.writeFileSync(path.join(pins, cid), "");
+  console.log("pinned " + cid + " recursively");
+} else if (cmd === "pin" && sub === "rm") {
+  fs.rmSync(path.join(pins, args[2]), { force: true });
+} else if (cmd === "get") {
+  const cid = args[args.length - 1]; const out = process.argv[process.argv.indexOf("-o") + 1];
+  if (!have(cid)) die("not found");
+  fs.cpSync(path.join(store(cid), "data"), out, { recursive: true });
+} else if (cmd === "dag" && sub === "export") {
+  const cid = args[2]; if (!have(cid)) die("not found");
+  process.stdout.write(`FAKECAR ${cid}\n`);
+  const t = spawn("tar", ["-c", "-C", store(cid), "data"], { stdio: ["ignore", "inherit", "inherit"] });
+  t.on("close", (c) => process.exit(c));
+} else if (cmd === "version") {
+  console.log("0.0.0-fake");
+} else if (cmd === "repo") {
+  for (const c of fs.existsSync(path.join(D, "store")) ? fs.readdirSync(path.join(D, "store")) : []) if (!fs.existsSync(path.join(pins, c))) fs.rmSync(store(c), { recursive: true });
+} else die("fake ipfs: unsupported " + process.argv.slice(2).join(" "));

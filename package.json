@@ -1,0 +1,17 @@
+{
+  "name": "gl1-pin-market",
+  "version": "0.1.0",
+  "scripts": {
+    "build": "node scripts/compile.mjs",
+    "test": "node --test --test-concurrency=1 test/contract.test.mjs test/e2e.test.mjs test/dapp.test.mjs"
+  },
+  "private": true,
+  "dependencies": {
+    "ethers": "6.13.4"
+  },
+  "devDependencies": {
+    "hardhat": "2.22.17",
+    "solc": "0.8.28"
+  },
+  "type": "module"
+}
